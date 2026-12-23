@@ -433,8 +433,9 @@
   var STR = {
     ar: {
       dir: 'rtl', htmlLang: 'ar', langButton: 'EN', soundOn: 'الصوت', soundOff: 'الصوت مقفول',
-      gameName: 'كل موتة بتبني',
-      title1: 'كل موتة ', title2: 'بتبني',
+      gameName: 'مومياء',
+      hook: 'مومياء — كل موتة بتبني طريقك.',
+      title1: '', title2: 'مومياء',
       tagline: 'مش هتعدي المستوى وأنت سليم. كل موتة بتسيب بلوك في مكانها، وبلوكاتك هي اللي بتبني الطريق.',
       play: 'ابدأ', playAgain: 'العب من الأول', resume: 'كمّل', restart: 'أعد المستوى',
       clearOne: 'امسح بلوكات المستوى', clearAll: 'امسح كل البلوكات', menu: 'القائمة الرئيسية',
@@ -459,8 +460,9 @@
     },
     en: {
       dir: 'ltr', htmlLang: 'en', langButton: 'ع', soundOn: 'Sound on', soundOff: 'Sound off',
-      gameName: 'Dead Weight',
-      title1: 'Dead ', title2: 'Weight',
+      gameName: 'Mummy',
+      hook: 'Mummy — every death builds your path.',
+      title1: '', title2: 'Mummy',
       tagline: 'You will not finish this clean. Every death leaves a block exactly where you fell, and your blocks are the path.',
       play: 'Play', playAgain: 'Start over', resume: 'Resume', restart: 'Restart level',
       clearOne: 'Clear this level\'s blocks', clearAll: 'Clear all blocks', menu: 'Main menu',
@@ -916,6 +918,7 @@
     document.documentElement.dir = t.dir;
     document.title = t.gameName;
     $('tTitle').innerHTML = escapeHtml(t.title1) + '<span class="accent">' + escapeHtml(t.title2) + '</span>';
+    $('tHook').textContent = t.hook;
     $('tTagline').textContent = t.tagline;
     $('btnPlay').textContent = t.play;
     $('tStartHint').textContent = t.startHint;
@@ -1015,12 +1018,8 @@
   var toastTimer = null;
   Game.prototype.toast = function (msg, warn, ms) {
     var el = $('toast');
-    var undo = $('toastUndo');
-    if (undo) el.textContent = '';
-    var span = document.createElement('span');
-    span.textContent = msg;
-    el.appendChild(span);
-    if (undo && !undo.hidden) el.appendChild(undo);
+    var msgEl = $('toastMsg');
+    if (msgEl) msgEl.textContent = msg; else el.textContent = msg;
     el.classList.toggle('warn', !!warn);
     el.classList.add('show');
     if (toastTimer) clearTimeout(toastTimer);
@@ -1084,6 +1083,7 @@
   Game.prototype.showUndo = function (fn) {
     undoFn = fn;
     var b = $('toastUndo');
+    if (!b) return;
     b.textContent = this.t().undo;
     b.hidden = false;
     if (undoTimer) clearTimeout(undoTimer);
