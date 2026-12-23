@@ -400,6 +400,7 @@
   var STR = {
     ar: {
       dir: 'rtl', htmlLang: 'ar', langButton: 'EN', soundOn: 'الصوت', soundOff: 'الصوت مقفول',
+      gameName: 'كل موتة بتبني',
       title1: 'كل موتة ', title2: 'بتبني',
       tagline: 'مش هتعدي المستوى وأنت سليم. كل موتة بتسيب بلوك في مكانها، وبلوكاتك هي اللي بتبني الطريق.',
       play: 'ابدأ', playAgain: 'العب من الأول', resume: 'كمّل', restart: 'أعد المستوى',
@@ -423,7 +424,8 @@
     },
     en: {
       dir: 'ltr', htmlLang: 'en', langButton: 'ع', soundOn: 'Sound on', soundOff: 'Sound off',
-      title1: 'Built by ', title2: 'Death',
+      gameName: 'Dead Weight',
+      title1: 'Dead ', title2: 'Weight',
       tagline: 'You will not finish this clean. Every death leaves a block exactly where you fell, and your blocks are the path.',
       play: 'Play', playAgain: 'Start over', resume: 'Resume', restart: 'Restart level',
       clearOne: 'Clear this level\'s blocks', clearAll: 'Clear all blocks', menu: 'Main menu',
@@ -795,7 +797,7 @@
     var t = this.t();
     document.documentElement.lang = t.htmlLang;
     document.documentElement.dir = t.dir;
-    document.title = t.title1 + t.title2;
+    document.title = t.gameName;
     $('tTitle').innerHTML = escapeHtml(t.title1) + '<span class="accent">' + escapeHtml(t.title2) + '</span>';
     $('tTagline').textContent = t.tagline;
     $('btnPlay').textContent = t.play;
@@ -806,6 +808,8 @@
     $('btnClearOne').textContent = t.clearOne;
     $('btnClearAll').textContent = t.clearAll;
     $('btnMenu').textContent = t.menu;
+    $('tWordmarkWin').textContent = t.gameName;
+    $('tWordmarkFinal').textContent = t.gameName;
     $('tWinTitle').textContent = t.winTitle;
     $('btnNext').textContent = t.next;
     $('btnAgain').textContent = t.playAgain;

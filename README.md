@@ -1,8 +1,8 @@
-# كل موتة بتبني — Built by Death
+# Dead Weight — كل موتة بتبني
 
 لعبة ويب بفكرة واحدة: بتجري، وبتموت، وكل موتة بتسيب بلوك ثابت في مكانها بالظبط. البلوكات دي هي اللي بتبني المستوى — الحفرة اللي بتقع فيها بتتملى بجثثك لحد ما تعديها، والجدار اللي بتخبط فيه بيتحول لدرج.
 
-A one-mechanic browser game: you auto-run, you die a lot, and every death leaves a solid block exactly where you fell. Your failures become the path. 12 hand-built levels, no assets, no build step, no dependencies.
+**Dead Weight** is a one-mechanic browser game: you auto-run, you die a lot, and every death leaves a solid block exactly where you fell. Your failures become the path. 12 hand-built levels, no assets, no build step, no dependencies.
 
 ## Play
 
