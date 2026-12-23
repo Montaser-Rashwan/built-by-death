@@ -599,6 +599,34 @@
     ink: '#eef1f7', dim: '#8b93a3'
   };
 
+  /* a mummy's stone coffin: shoulders wide at the head, tapering to the feet */
+  function drawSarcophagus(ctx, x, y, alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.beginPath();
+    ctx.moveTo(x + 5, y + 1);
+    ctx.lineTo(x + 19, y + 1);
+    ctx.lineTo(x + 21.5, y + 6);
+    ctx.lineTo(x + 17, y + 23);
+    ctx.lineTo(x + 7, y + 23);
+    ctx.lineTo(x + 2.5, y + 6);
+    ctx.closePath();
+    ctx.fillStyle = '#b3a68c';
+    ctx.fill();
+    ctx.strokeStyle = '#6d6250';
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+    ctx.fillStyle = '#6d6250';
+    ctx.fillRect(x + 8, y + 5.5, 2.4, 2.4);
+    ctx.fillRect(x + 13.6, y + 5.5, 2.4, 2.4);
+    ctx.fillRect(x + 11, y + 8.5, 2, 5);
+    ctx.fillStyle = '#d8a83f';
+    ctx.fillRect(x + 4, y + 15, 16, 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.10)';
+    ctx.fillRect(x + 6, y + 2.5, 12, 1.5);
+    ctx.restore();
+  }
+
   function Renderer(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
@@ -741,18 +769,7 @@
         dy = (from - b.y) * (1 - t * t);
         alpha = 0.4 + 0.6 * t;
       }
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = COL.accentDim;
-      roundRect(ctx, b.x + 0.5, b.y + dy + 0.5, BLOCK - 1, BLOCK - 1, 5);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(255,77,106,0.85)';
-      ctx.fillRect(b.x + 3, b.y + dy + 2, BLOCK - 6, 2);
-      ctx.strokeStyle = 'rgba(255,138,156,0.35)';
-      ctx.lineWidth = 1;
-      roundRect(ctx, b.x + 0.5, b.y + dy + 0.5, BLOCK - 1, BLOCK - 1, 5);
-      ctx.stroke();
-      ctx.restore();
+      drawSarcophagus(ctx, b.x, b.y + dy, alpha);
     }
 
     /* particles + rings */
@@ -765,32 +782,95 @@
         ctx.beginPath();
         ctx.arc(f.x, f.y, 6 + (1 - k) * 26, 0, Math.PI * 2);
         ctx.stroke();
+      } else if (f.kind === 'strip') {
+        ctx.save();
+        ctx.translate(f.x, f.y);
+        ctx.rotate(f.rot);
+        ctx.fillStyle = 'rgba(239,230,210,' + (0.9 * k) + ')';
+        ctx.fillRect(-f.s / 2, -1.5, f.s, 3);
+        ctx.restore();
       } else {
-        ctx.fillStyle = 'rgba(255,138,156,' + (0.9 * k) + ')';
+        ctx.fillStyle = (f.dust ? 'rgba(214,204,182,' : 'rgba(255,138,156,') + (0.85 * k) + ')';
         ctx.fillRect(f.x - f.s / 2, f.y - f.s / 2, f.s, f.s);
       }
     }
 
-    /* player */
+    /* player: a small mummy */
+    var p = core.p;
     if (core.state !== 'dead') {
-      var p = core.p;
-      var squash = 1;
+      var runT = core.time;
+      var phase = Math.sin(runT * 16);
+      var air = !p.onGround;
+      var sq = g.squash || 0;
+      var sx = 1 + 0.20 * sq, sy = 1 - 0.24 * sq;
+      var cx2 = p.x + PW / 2, byY = p.y + PH;
       ctx.save();
-      ctx.fillStyle = COL.ink;
-      roundRect(ctx, p.x, p.y, PW, PH, 6);
+      ctx.translate(cx2, byY);
+      ctx.scale(sx, sy);
+      ctx.translate(-cx2, -byY);
+
+      /* trailing bandage end */
+      ctx.strokeStyle = '#e3d6ba';
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(p.x + 4, p.y + 13);
+      ctx.quadraticCurveTo(
+        p.x - 7, p.y + 10 + Math.sin(runT * 9) * 4,
+        p.x - 9 - Math.abs(phase) * 2, p.y + 15 + Math.sin(runT * 11) * 4
+      );
+      ctx.stroke();
+
+      /* legs */
+      ctx.fillStyle = '#e3d6ba';
+      if (air) {
+        ctx.fillRect(p.x + 3, p.y + PH - 6, 6, 5);
+        ctx.fillRect(p.x + 13, p.y + PH - 4, 6, 4);
+      } else {
+        var l1 = 3 + Math.max(0, phase) * 4, l2 = 3 + Math.max(0, -phase) * 4;
+        ctx.fillRect(p.x + 3, p.y + PH - l1, 6, l1);
+        ctx.fillRect(p.x + 13, p.y + PH - l2, 6, l2);
+      }
+
+      /* body */
+      ctx.fillStyle = '#efe6d2';
+      roundRect(ctx, p.x, p.y, PW, PH - 7, 5);
       ctx.fill();
-      ctx.fillStyle = 'rgba(11,13,18,0.85)';
-      ctx.fillRect(p.x + PW - 8, p.y + 8, 4, 4);
-      ctx.fillStyle = 'rgba(255,77,106,0.9)';
-      ctx.fillRect(p.x + 3, p.y + PH - 4, PW - 6, 3);
+
+      /* bandage wraps */
+      ctx.strokeStyle = 'rgba(150,134,105,0.85)';
+      ctx.lineWidth = 1.4;
+      for (var bi = 0; bi < 4; bi++) {
+        var yy2 = p.y + 4 + bi * 4.6;
+        ctx.beginPath();
+        ctx.moveTo(p.x + 1.5, yy2);
+        ctx.lineTo(p.x + PW - 1.5, yy2 + 1.6);
+        ctx.stroke();
+      }
+      /* darker gaps */
+      ctx.fillStyle = 'rgba(96,85,66,0.9)';
+      ctx.fillRect(p.x + 3.5, p.y + 10, 3, 2);
+      ctx.fillRect(p.x + 15.5, p.y + 17, 3, 2);
+
+      /* two glowing eyes */
+      ctx.save();
+      ctx.shadowColor = 'rgba(255,226,170,0.95)';
+      ctx.shadowBlur = 9;
+      ctx.fillStyle = '#fff6de';
+      ctx.fillRect(p.x + 5.5, p.y + 4, 4, 3);
+      ctx.fillRect(p.x + 12.5, p.y + 4, 4, 3);
+      ctx.restore();
       ctx.restore();
     } else {
+      /* falling apart: the body unwinds */
       var pd = core.p;
       var dt2 = 1 - core.deadTimer / DEAD_TIME;
       ctx.save();
-      ctx.globalAlpha = Math.max(0, 1 - dt2 * 1.4);
-      ctx.fillStyle = COL.accent;
-      roundRect(ctx, pd.x + dt2 * 4, pd.y + dt2 * 2, PW, PH, 6);
+      ctx.globalAlpha = Math.max(0, 1 - dt2 * 1.5);
+      ctx.translate(pd.x + PW / 2, pd.y + PH / 2);
+      ctx.rotate(dt2 * 0.9);
+      ctx.fillStyle = '#efe6d2';
+      roundRect(ctx, -PW / 2, -PH / 2, PW, PH - 7, 5);
       ctx.fill();
       ctx.restore();
     }
@@ -1164,7 +1244,37 @@
 
     if (this.mode === 'playing') {
       var before = core.deaths;
+      var wasGround = core.p.onGround;
       core.step(dt, this.jump);
+      /* landing squash + a puff of dust */
+      if (core.state === 'run' && core.p.onGround && !wasGround) {
+        this.squash = 1;
+        for (var di = 0; di < 5; di++) {
+          this.fx.push({ kind: 'p', x: core.p.x + PW / 2 + (Math.random() * 2 - 1) * 8, y: core.p.y + PH - 1,
+            vx: (Math.random() * 2 - 1) * 70, vy: -20 - Math.random() * 50, s: 2 + Math.random() * 2,
+            life: 0.25 + Math.random() * 0.2, max: 0.45, dust: true });
+        }
+      }
+      if (this.squash > 0) this.squash = Math.max(0, this.squash - dt * 7);
+      /* dust while running */
+      if (core.state === 'run' && core.p.onGround) {
+        this.runDust = (this.runDust || 0) + dt;
+        if (this.runDust > 0.1) {
+          this.runDust = 0;
+          this.fx.push({ kind: 'p', x: core.p.x + 2, y: core.p.y + PH - 2, vx: -30 - Math.random() * 30,
+            vy: -10 - Math.random() * 25, s: 1.5 + Math.random() * 1.5, life: 0.22, max: 0.22, dust: true });
+        }
+      }
+      /* a coffin crumbling under the cap */
+      if (core.sankAt && core.sankAt !== this.lastSank) {
+        this.lastSank = core.sankAt;
+        for (var ci = 0; ci < 8; ci++) {
+          this.fx.push({ kind: 'p', x: core.sankAt.x + BLOCK / 2 + (Math.random() * 2 - 1) * 10,
+            y: core.sankAt.y + (Math.random() * 2 - 1) * 10,
+            vx: (Math.random() * 2 - 1) * 80, vy: -20 - Math.random() * 60, s: 2 + Math.random() * 2,
+            life: 0.35 + Math.random() * 0.25, max: 0.6, dust: true });
+        }
+      }
       if (core.deaths > before) {
         var px = core.p.x + PW / 2, py = core.p.y + PH / 2;
         this.spawnDeathFx(px, py);
@@ -1202,10 +1312,19 @@
       f.life -= dt;
       if (f.life <= 0) { this.fx.splice(i, 1); continue; }
       if (f.kind !== 'ring') { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 900 * dt; }
+      if (f.kind === 'strip') { f.rot += f.vr * dt; }
     }
   };
 
   Game.prototype.spawnDeathFx = function (x, y) {
+    for (var s2 = 0; s2 < 5; s2++) {
+      this.fx.push({
+        kind: 'strip', x: x, y: y,
+        vx: (Math.random() * 2 - 1) * 120, vy: -40 - Math.random() * 120,
+        s: 7 + Math.random() * 8, rot: Math.random() * 6.28, vr: (Math.random() * 2 - 1) * 8,
+        life: 0.5 + Math.random() * 0.3, max: 0.8
+      });
+    }
     for (var i = 0; i < 14; i++) {
       var a = Math.random() * Math.PI * 2, sp = 60 + Math.random() * 170;
       this.fx.push({
