@@ -20,7 +20,7 @@
    * ------------------------------------------------------------------ */
   var TILE = 24;            // grid unit
   var FLOOR_Y = 348;        // top surface of the ground
-  var VIEW_H = 432;         // logical height of the viewport
+  var VIEW_H = 392;         // logical height of the viewport
   var PW = 22, PH = 28;     // player box
   var BLOCK = 24;           // death block size
   var RUN = 232;            // auto-run speed px/s
@@ -555,7 +555,7 @@
    * ------------------------------------------------------------------ */
   var COL = {
     bg: '#0b0d12', bg2: '#12151d', bg3: '#0e1118',
-    solid: '#232936', solidTop: '#39424f', solidDark: '#1b2029',
+    solid: '#2a3140', solidTop: '#4c5666', solidDark: '#1b2029',
     accent: '#ff4d6a', accentDim: '#7e2a3a', accentSoft: '#ff8a9c',
     ink: '#eef1f7', dim: '#8b93a3'
   };
@@ -627,16 +627,13 @@
 
     /* the void under the floor: pits read as chasms */
     ctx.fillStyle = COL.bg3;
-    ctx.fillRect(camX - 40, FLOOR_Y, vw + 80, VIEW_H - FLOOR_Y + 40);
+    ctx.fillRect(camX - 40, FLOOR_Y, vw + 80, VIEW_H - FLOOR_Y + 60);
     var vg = ctx.createLinearGradient(0, FLOOR_Y, 0, VIEW_H);
-    vg.addColorStop(0, 'rgba(255,77,106,0.00)');
-    vg.addColorStop(1, 'rgba(255,77,106,0.09)');
+    vg.addColorStop(0, 'rgba(255,77,106,0.16)');
+    vg.addColorStop(0.45, 'rgba(255,77,106,0.05)');
+    vg.addColorStop(1, 'rgba(255,77,106,0.00)');
     ctx.fillStyle = vg;
-    ctx.fillRect(camX - 40, FLOOR_Y, vw + 80, VIEW_H - FLOOR_Y + 40);
-
-    /* floor line glow */
-    ctx.fillStyle = 'rgba(255,77,106,0.06)';
-    ctx.fillRect(camX - 40, FLOOR_Y - 1, vw + 80, 2);
+    ctx.fillRect(camX - 40, FLOOR_Y, vw + 80, VIEW_H - FLOOR_Y + 60);
 
     /* solids */
     var i, r;
@@ -883,6 +880,8 @@
   Game.prototype.showScreen = function (name) {
     var ids = ['scrStart', 'scrPause', 'scrWin', 'scrFinal'];
     for (var i = 0; i < ids.length; i++) $(ids[i]).classList.remove('on');
+    var hud = $('hud');
+    if (hud) hud.style.display = (name === 'none') ? 'flex' : 'none';
     if (name === 'start') $('scrStart').classList.add('on');
     if (name === 'pause') $('scrPause').classList.add('on');
     if (name === 'win') $('scrWin').classList.add('on');
