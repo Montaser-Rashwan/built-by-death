@@ -234,6 +234,23 @@
     </div>
   </div>
 </div>
-<script src="game.js?v=8"></script>
+<script>
+  /* self update: if a newer build is published, reload into it once (never mid-run) */
+  (function () {
+    var BUILD = '9';
+    try {
+      fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (!d || !d.v || String(d.v) === BUILD) return;
+          var g = window.__BBDGame;
+          if (g && g.mode === 'playing') return;          /* do not yank a run */
+          location.replace(location.pathname + '?v=' + d.v);
+        })
+        .catch(function () {});
+    } catch (e) {}
+  })();
+</script>
+<script src="game.js?v=9"></script>
 </body>
 </html>

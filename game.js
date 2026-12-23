@@ -1173,7 +1173,7 @@
   };
 
   Game.prototype.updateWinStat = function () {
-    $('tWinStat').textContent = fmt(this.t().winStat, { n: this.core.deaths });
+    $('tWinStat').textContent = fmt(this.t().winStat, { n: (this.deathsBase | 0) + this.core.deaths });
   };
 
   Game.prototype.updateFinalStat = function () {
@@ -1261,6 +1261,7 @@
   };
 
   Game.prototype.restart = function () {
+    this.deathsBase = (this.d.deaths[String(this.levelIndex + 1)] | 0);
     this.core.restart();
     this.fx.length = 0;
     this.winTimer = -1;
@@ -1271,6 +1272,7 @@
   };
 
   Game.prototype.clearOne = function () {
+    this.deathsBase = (this.d.deaths[String(this.levelIndex + 1)] | 0);
     this.core.clearBlocks();
     this.store.setBlocks(this.levelIndex, []);
     this.core.restart();
@@ -1434,7 +1436,14 @@
     $('btnClearAll').addEventListener('click', function () { Sound.click(); self.clearAll(); });
     $('btnMenu').addEventListener('click', function () { Sound.click(); self.toMenu(); });
     $('btnNext').addEventListener('click', function () { Sound.click(); self.nextLevel(); });
-    $('btnAgain').addEventListener('click', function () { Sound.click(); self.core.restart(); self.mode = 'playing'; self.showScreen('none'); self.updateHud(); });
+    $('btnAgain').addEventListener('click', function () {
+      Sound.click();
+      self.deathsBase = (self.d.deaths[String(self.levelIndex + 1)] | 0);
+      self.core.restart();
+      self.mode = 'playing';
+      self.showScreen('none');
+      self.updateHud();
+    });
     $('btnWinMenu').addEventListener('click', function () { Sound.click(); self.toMenu(); });
     $('btnFinalAgain').addEventListener('click', function () { Sound.click(); self.startLevel(0); });
     $('btnFinalMenu').addEventListener('click', function () { Sound.click(); self.toMenu(); });
