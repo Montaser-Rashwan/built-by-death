@@ -180,6 +180,167 @@
     this.setLevel(levelIndex, blocks);
   }
 
+  /* ---- solvability: can the player still reach the exit? ----
+     Real physics, real geometry, a search over standing spots. Used after every
+     placement and on load, so a pile can never wall the exit off. */
+
+  /* every place the player could stand: a surface top with room to fit */
+  Core.prototype.standingSpots = function () {
+    var rects = this.level.solids.concat(this.blocks);
+    var maxX = this.level.width * TILE;
+    var step = (rects.length > 60) ? 24 : 12;
+    var spots = [];
+    for (var x = 0; x + PW <= maxX; x += step) {
+      for (var i = 0; i < rects.length; i++) {
+        var r = rects[i];
+        if (x + PW <= r.x || x >= r.x + r.w) continue;
+        var y = r.y - PH;
+        if (y < -240) continue;
+        if (this.solidHit(x, y)) continue;
+        if (this.spikeHit(x, y)) continue;
+        spots.push({ x: x, y: y });
+      }
+    }
+    spots.push({ x: this.level.start[0], y: this.level.start[1] });
+    return spots;
+  };
+
+  /* run one jump with the real physics from a standing spot; returns where it lands */
+  Core.prototype.simulateJump = function (x, y, hold) {
+    var savedP = this.p, savedState = this.state, savedDeaths = this.deaths;
+    var savedPrev = this.prevJump, savedCoyote = this.coyote, savedHeld = this.jumpHeld, savedRising = this.rising;
+    var savedTime = this.time, savedBlocks = this.blocks.length, savedLast = this.lastBlock, savedCause = this.deathCause;
+    this.sim = true;
+    this.p = { x: x, y: y, vy: 0, onGround: true };
+    this.state = 'run';
+    this.prevJump = false;
+    this.coyote = 0;
+    this.jumpHeld = 0;
+    this.rising = false;
+    var t = 0, dt = 1 / 120, out = null, guard = 0;
+    while (t < 2.6 && guard++ < 320) {
+      this.substep(dt, t < hold);
+      t += dt;
+      if (this.state === 'dead') { out = null; break; }
+      if (hitRect(this.p.x, this.p.y, PW, PH, this.exitZone)) { out = { x: this.p.x, y: this.p.y, win: true }; break; }
+      if (t > 0.09 && this.p.onGround) { out = { x: this.p.x, y: this.p.y }; break; }
+    }
+    this.p = savedP;
+    this.state = savedState;
+    this.deaths = savedDeaths;
+    this.prevJump = savedPrev;
+    this.coyote = savedCoyote;
+    this.jumpHeld = savedHeld;
+    this.rising = savedRising;
+    this.time = savedTime;
+    this.lastBlock = savedLast;
+    this.deathCause = savedCause;
+    if (this.blocks.length > savedBlocks) this.blocks.length = savedBlocks;
+    this.sim = false;
+    return out;
+  };
+
+  /* breadth-first search over standing spots, jumping with the real physics */
+  Core.prototype.reachExit = function () {
+    var spots = this.standingSpots();
+    var byKey = {}, i;
+    for (i = 0; i < spots.length; i++) {
+      var k = Math.round(spots[i].x / 12) + ':' + Math.round(spots[i].y);
+      if (!byKey[k]) byKey[k] = spots[i];
+    }
+    var start = { x: this.level.start[0], y: this.level.start[1] };
+    var seen = {}, queue = [start], guard = 0;
+    seen[Math.round(start.x / 12) + ':' + Math.round(start.y)] = 1;
+    while (queue.length && guard++ < 700) {
+      var cur = queue.shift();
+      if (cur.x >= this.exitZone.x) return true;
+      var nx = cur.x + 12, nk = Math.round(nx / 12) + ':' + Math.round(cur.y);
+      if (byKey[nk] && !seen[nk]) { seen[nk] = 1; queue.push(byKey[nk]); }
+      for (var h = 0; h < 3; h++) {
+        var land = this.simulateJump(cur.x, cur.y, h === 0 ? 0 : (h === 1 ? 0.06 : 0.22));
+        if (!land) continue;
+        if (land.win) return true;
+        var lk = Math.round(land.x / 12) + ':' + Math.round(land.y);
+        if (!seen[lk]) { seen[lk] = 1; queue.push({ x: land.x, y: land.y }); }
+      }
+    }
+    return false;
+  };
+
+  var emptyReach = {};
+  /* is this level beatable with no blocks at all? (some levels need bodies by design) */
+  Core.prototype.levelSolvableWithoutBlocks = function () {
+    var key = String(this.levelIndex);
+    if (emptyReach[key] === undefined) {
+      var saved = this.blocks;
+      this.blocks = [];
+      emptyReach[key] = this.reachExit();
+      this.blocks = saved;
+    }
+    return emptyReach[key];
+  };
+
+  /* the newest body crumbles until the exit is reachable again */
+  Core.prototype.enforceSolvable = function () {
+    if (!this.levelSolvableWithoutBlocks()) return false;
+    var guard = 0;
+    while (this.blocks.length && !this.reachExit() && guard++ < 10) {
+      var newest = this.blocks[0], idx = 0;
+      for (var i = 1; i < this.blocks.length; i++) {
+        if (this.blocks[i].born >= newest.born) { newest = this.blocks[i]; idx = i; }
+      }
+      this.blocks.splice(idx, 1);
+      this.lastRemoved = newest;
+    }
+    if (this.blocks.length && !this.reachExit()) {
+      this.blocks.length = 0;   // last resort: the level must never be a dead end
+      this.wiped = true;
+    }
+    return true;
+  };
+
+  /* runtime guarantee: a body pressing on the player crumbles rather than trapping them */
+  Core.prototype.unstick = function () {
+    var px = this.p.x, py = this.p.y, found = null, i, b;
+    /* first: whatever is pressing on the player right now */
+    for (i = 0; i < this.blocks.length; i++) {
+      b = this.blocks[i];
+      if (hitRect(px + PW, py - 20, 26, PH + 28, b) && (!found || b.born > found.born)) found = b;
+    }
+    /* otherwise: the newest body standing anywhere just ahead of them */
+    if (!found) {
+      for (i = 0; i < this.blocks.length; i++) {
+        b = this.blocks[i];
+        if (b.x > px - 24 && b.x < px + 120 && b.y > py - 140 && (!found || b.born > found.born)) found = b;
+      }
+    }
+    if (found) {
+      this.blocks.splice(this.blocks.indexOf(found), 1);
+      for (var j = 0; j < this.blocks.length; j++) {
+        var b2 = this.blocks[j];
+        if (b2.x === found.x && b2.y < found.y) b2.y += BLOCK;
+      }
+      this.crumbled = found;
+      this.blockedTime = 0;
+      return true;
+    }
+    return false;
+  };
+
+  /* a column may never grow past a jump, including blocks loaded from storage */
+  Core.prototype.pruneColumns = function () {
+    var seenX = {}, changed = false;
+    for (var i = 0; i < this.blocks.length; i++) seenX[this.blocks[i].x] = 1;
+    for (var x in seenX) {
+      if (!Object.prototype.hasOwnProperty.call(seenX, x)) continue;
+      var px = parseInt(x, 10), guard = 0;
+      while (this.columnAt(px).length > MAX_COLUMN && guard++ < 40) {
+        if (this.capColumn(px)) changed = true; else break;
+      }
+    }
+    return changed;
+  };
+
   Core.prototype.setLevel = function (levelIndex, blocks) {
     this.levelIndex = levelIndex;
     this.level = LEVELS[levelIndex];
@@ -192,6 +353,9 @@
     this.lastBlock = null;
     this.deathCause = null;
     this.blockedTime = 0;
+    this.sim = false;
+    this.pruneColumns();
+    this.enforceSolvable();
     this.respawn();
   };
 
@@ -283,12 +447,14 @@
 
   Core.prototype.die = function (cause) {
     if (this.state !== 'run') return;
+    if (this.sim) { this.state = 'dead'; this.deathCause = cause; return; }
     var cx = this.p.x + PW / 2;
     var cy = this.p.y + PH / 2;
     this.deathCause = cause;
     this.deaths++;
     this.state = 'dead';
     this.deadTimer = DEAD_TIME;
+    var wasReachable = this.reachExit();
     var s = this.snapBlock(cx, cy);
     var by, guard = 0;
     if (cause === 'wall') {
@@ -319,6 +485,16 @@
       this.lastBlock = b;
     } else {
       this.lastBlock = null;
+    }
+    if (wasReachable && !this.reachExit()) {
+      // this body closed the route: it crumbles instead of trapping the player
+      if (this.lastBlock) {
+        var li = this.blocks.indexOf(this.lastBlock);
+        if (li >= 0) this.blocks.splice(li, 1);
+        this.crumbled = this.lastBlock;
+        this.lastBlock = null;
+      }
+      this.enforceSolvable();
     }
   };
 
@@ -452,6 +628,7 @@
       clearedOne: 'مسحت بلوكات المستوى ده', clearedAll: 'مسحت كل البلوكات',
       clearBtn: 'امسح بلوكات المستوى', undo: 'تراجع', undone: 'رجّعت البلوكات',
       noBlocks: 'مفيش بلوكات في المستوى ده',
+      crumbled: 'بلوك من بلوكاتك انهار علشان الطريق يفضل مفتوح',
       locked: 'مقفول', done: 'خلصته',
       levelN: 'المستوى {n}',
       tapHint: 'اضغط في أي مكان للقفز',
@@ -479,6 +656,7 @@
       clearedOne: 'Level blocks cleared', clearedAll: 'All blocks cleared',
       clearBtn: 'Clear this level\'s blocks', undo: 'Undo', undone: 'Blocks restored',
       noBlocks: 'No blocks in this level',
+      crumbled: 'One of your blocks crumbled so the path stays open',
       locked: 'Locked', done: 'Cleared',
       levelN: 'Level {n}',
       tapHint: 'Tap anywhere to jump',
@@ -915,6 +1093,7 @@
     this.muted = !!this.d.muted;
     Sound.muted = this.muted;
     this.levelIndex = Math.max(0, Math.min(LEVELS.length - 1, (this.d.unlocked | 0) - 1));
+    this.deathsBase = (this.d.deaths[String(this.levelIndex + 1)] | 0);
     this.core = new Core(this.levelIndex, this.store.blocks(this.levelIndex));
     this.cam = { x: 0 };
     this.fx = [];
@@ -985,7 +1164,7 @@
   Game.prototype.updateHud = function () {
     var t = this.t();
     $('hudLevel').textContent = fmt(t.levelPill, { n: this.core.levelIndex + 1, m: LEVELS.length });
-    $('hudDeaths').textContent = String(this.core.deaths);
+    $('hudDeaths').textContent = String((this.deathsBase | 0) + this.core.deaths);
     $('hudDeaths').parentNode.setAttribute('title', t.deathsTip);
   };
 
@@ -1051,6 +1230,7 @@
   /* ---------- flow ---------- */
   Game.prototype.startLevel = function (idx) {
     this.levelIndex = idx;
+    this.deathsBase = (this.d.deaths[String(idx + 1)] | 0);
     this.core = new Core(idx, this.store.blocks(idx));
     this.fx.length = 0;
     this.winTimer = -1;
@@ -1145,6 +1325,7 @@
   Game.prototype.toMenu = function () {
     this.mode = 'menu';
     this.jump = false;
+    this.deathsBase = (this.d.deaths[String(this.levelIndex + 1)] | 0);
     this.core = new Core(this.levelIndex, this.store.blocks(this.levelIndex));
     this.buildGrid();
     this.showScreen('start');
@@ -1176,7 +1357,7 @@
   /* ---------- persistence ---------- */
   Game.prototype.persistLevel = function () {
     this.store.setBlocks(this.levelIndex, this.core.blocks);
-    this.d.deaths[String(this.levelIndex + 1)] = this.core.deaths;
+    this.d.deaths[String(this.levelIndex + 1)] = (this.deathsBase | 0) + this.core.deaths;
     this.store.save();
   };
 
@@ -1314,9 +1495,11 @@
         this.winTimer -= dt;
         if (this.winTimer <= 0) { this.winTimer = -1; this.onWin(); }
       }
-      if (core.blockedTime > STUCK_HINT && !this.stuckShown) {
-        this.stuckShown = true;
-        this.toast(this.t().stuck, true);
+      if (core.blockedTime > 1.1) {
+        if (core.unstick()) {
+          this.persistLevel();
+          this.toast(this.t().crumbled, false);
+        }
       }
     }
 
