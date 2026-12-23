@@ -601,31 +601,47 @@
     ink: '#eef1f7', dim: '#8b93a3'
   };
 
-  /* a mummy's stone coffin: shoulders wide at the head, tapering to the feet */
+  /* a mummy's stone sarcophagus: sharp shoulders, a lid seam, a flared base.
+     Deliberately a different silhouette from the living mummy so a pile never reads as players. */
   function drawSarcophagus(ctx, x, y, alpha) {
     ctx.save();
     ctx.globalAlpha = alpha;
+    /* stone body: wide sharp shoulders, tapering to a flared foot */
     ctx.beginPath();
-    ctx.moveTo(x + 5, y + 1);
-    ctx.lineTo(x + 19, y + 1);
-    ctx.lineTo(x + 21.5, y + 6);
-    ctx.lineTo(x + 17, y + 23);
-    ctx.lineTo(x + 7, y + 23);
-    ctx.lineTo(x + 2.5, y + 6);
+    ctx.moveTo(x + 2, y + 1.5);
+    ctx.lineTo(x + 22, y + 1.5);
+    ctx.lineTo(x + 23, y + 5);
+    ctx.lineTo(x + 19, y + 21);
+    ctx.lineTo(x + 21, y + 23);
+    ctx.lineTo(x + 3, y + 23);
+    ctx.lineTo(x + 5, y + 21);
+    ctx.lineTo(x + 1, y + 5);
     ctx.closePath();
-    ctx.fillStyle = '#b3a68c';
+    ctx.fillStyle = '#9a8d76';
     ctx.fill();
-    ctx.strokeStyle = '#6d6250';
-    ctx.lineWidth = 1.1;
+    ctx.strokeStyle = '#57503f';
+    ctx.lineWidth = 1.2;
     ctx.stroke();
-    ctx.fillStyle = '#6d6250';
-    ctx.fillRect(x + 8, y + 5.5, 2.4, 2.4);
-    ctx.fillRect(x + 13.6, y + 5.5, 2.4, 2.4);
-    ctx.fillRect(x + 11, y + 8.5, 2, 5);
+    /* lid seam down the middle */
+    ctx.strokeStyle = 'rgba(70,63,49,0.9)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x + 12, y + 2.5);
+    ctx.lineTo(x + 12, y + 21.5);
+    ctx.stroke();
+    /* carved face: eye slots and a nose ridge */
+    ctx.fillStyle = '#4c4536';
+    ctx.fillRect(x + 6, y + 4.5, 3.6, 2.2);
+    ctx.fillRect(x + 14.4, y + 4.5, 3.6, 2.2);
+    ctx.fillRect(x + 11.2, y + 7.5, 1.6, 4);
+    /* gold band across the chest */
     ctx.fillStyle = '#d8a83f';
-    ctx.fillRect(x + 4, y + 15, 16, 2);
+    ctx.fillRect(x + 3.2, y + 13.5, 17.6, 2.2);
+    /* stone shading */
     ctx.fillStyle = 'rgba(255,255,255,0.10)';
-    ctx.fillRect(x + 6, y + 2.5, 12, 1.5);
+    ctx.fillRect(x + 4, y + 2.5, 16, 1.4);
+    ctx.fillStyle = 'rgba(0,0,0,0.16)';
+    ctx.fillRect(x + 5, y + 19, 14, 1.6);
     ctx.restore();
   }
 
@@ -806,6 +822,8 @@
       var sq = g.squash || 0;
       var sx = 1 + 0.20 * sq, sy = 1 - 0.24 * sq;
       var cx2 = p.x + PW / 2, byY = p.y + PH;
+      /* drawn a touch larger than the physics box so the silhouette reads at phone size */
+      var MX = p.x - 1.5, MW = PW + 3, MY = p.y - 2.5, MH = PH - 4.5;
       ctx.save();
       ctx.translate(cx2, byY);
       ctx.scale(sx, sy);
@@ -816,10 +834,10 @@
       ctx.lineWidth = 2.5;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(p.x + 4, p.y + 13);
+      ctx.moveTo(MX + 4, MY + 14);
       ctx.quadraticCurveTo(
-        p.x - 7, p.y + 10 + Math.sin(runT * 9) * 4,
-        p.x - 9 - Math.abs(phase) * 2, p.y + 15 + Math.sin(runT * 11) * 4
+        MX - 8, MY + 11 + Math.sin(runT * 9) * 4,
+        MX - 11 - Math.abs(phase) * 2, MY + 16 + Math.sin(runT * 11) * 4
       );
       ctx.stroke();
 
@@ -834,33 +852,37 @@
         ctx.fillRect(p.x + 13, p.y + PH - l2, 6, l2);
       }
 
-      /* body */
-      ctx.fillStyle = '#efe6d2';
-      roundRect(ctx, p.x, p.y, PW, PH - 7, 5);
+      /* body, with a dark edge so it never washes into the background */
+      ctx.fillStyle = '#f6efdd';
+      roundRect(ctx, MX, MY, MW, MH, 5);
       ctx.fill();
+      ctx.strokeStyle = 'rgba(28,24,18,0.55)';
+      ctx.lineWidth = 1.2;
+      roundRect(ctx, MX, MY, MW, MH, 5);
+      ctx.stroke();
 
       /* bandage wraps */
-      ctx.strokeStyle = 'rgba(150,134,105,0.85)';
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = 'rgba(112,96,70,0.95)';
+      ctx.lineWidth = 1.6;
       for (var bi = 0; bi < 4; bi++) {
-        var yy2 = p.y + 4 + bi * 4.6;
+        var yy2 = MY + 4.5 + bi * 4.8;
         ctx.beginPath();
-        ctx.moveTo(p.x + 1.5, yy2);
-        ctx.lineTo(p.x + PW - 1.5, yy2 + 1.6);
+        ctx.moveTo(MX + 1.5, yy2);
+        ctx.lineTo(MX + MW - 1.5, yy2 + 1.8);
         ctx.stroke();
       }
       /* darker gaps */
-      ctx.fillStyle = 'rgba(96,85,66,0.9)';
-      ctx.fillRect(p.x + 3.5, p.y + 10, 3, 2);
-      ctx.fillRect(p.x + 15.5, p.y + 17, 3, 2);
+      ctx.fillStyle = 'rgba(74,64,48,1)';
+      ctx.fillRect(MX + 3.5, MY + 11, 3.4, 2.2);
+      ctx.fillRect(MX + 15, MY + 18, 3.4, 2.2);
 
       /* two glowing eyes */
       ctx.save();
-      ctx.shadowColor = 'rgba(255,226,170,0.95)';
-      ctx.shadowBlur = 9;
-      ctx.fillStyle = '#fff6de';
-      ctx.fillRect(p.x + 5.5, p.y + 4, 4, 3);
-      ctx.fillRect(p.x + 12.5, p.y + 4, 4, 3);
+      ctx.shadowColor = 'rgba(255,214,120,1)';
+      ctx.shadowBlur = 13;
+      ctx.fillStyle = '#fffdf4';
+      ctx.fillRect(MX + 5, MY + 4, 4.6, 3.4);
+      ctx.fillRect(MX + 13, MY + 4, 4.6, 3.4);
       ctx.restore();
       ctx.restore();
     } else {
