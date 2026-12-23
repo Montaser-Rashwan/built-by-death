@@ -73,6 +73,13 @@
     pointer-events:none;z-index:6;
   }
   #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  #toast #toastUndo{
+    pointer-events:auto;margin-inline-start:10px;cursor:pointer;
+    min-height:26px;padding:0 10px;border-radius:8px;
+    border:1px solid var(--accent);background:transparent;color:var(--accent);
+    font:inherit;font-size:12px;font-weight:800;
+  }
+  #toast #toastUndo[hidden]{display:none}
   #toast.warn{border-color:var(--accent);color:#ffd8de}
 
   /* ---------- screens ---------- */
@@ -164,13 +171,16 @@
         <svg id="icoMuted" viewBox="0 0 24 24" aria-hidden="true" style="display:none"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
       <button class="icon-btn" id="btnLang" type="button" aria-label="language">EN</button>
+      <button class="icon-btn" id="btnClear" type="button" aria-label="clear blocks" title="clear blocks">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="10" y="8" width="7" height="7" rx="1.5" opacity=".55"/><path d="M17.5 4.5l4 4M21.5 4.5l-4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
       <button class="icon-btn" id="btnPause" type="button" aria-label="pause">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
       </button>
     </div>
   </div>
 
-  <div id="toast" role="status"></div>
+  <div id="toast" role="status"><button id="toastUndo" type="button" hidden></button></div>
 
   <div class="screen" id="scrStart">
     <div class="card">
@@ -222,6 +232,6 @@
     </div>
   </div>
 </div>
-<script src="game.js?v=3"></script>
+<script src="game.js?v=4"></script>
 </body>
 </html>

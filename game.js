@@ -34,6 +34,7 @@
   var DEAD_TIME = 0.45;     // freeze before respawn
   var KILL_Y = FLOOR_Y + 48;// falling below this is death
   var MAX_BLOCKS = 700;
+  var MAX_COLUMN = 4;       // bodies in one column before the pile sinks: never a prison
   var STUCK_HINT = 1.4;     // seconds blocked by your own blocks before the hint
 
   /* ------------------------------------------------------------------ *
@@ -256,6 +257,30 @@
     return yy;
   };
 
+  /* the blocks standing in one column, bottom first */
+  Core.prototype.columnAt = function (x) {
+    var col = [];
+    for (var i = 0; i < this.blocks.length; i++) if (this.blocks[i].x === x) col.push(this.blocks[i]);
+    col.sort(function (a, b) { return b.y - a.y; });
+    return col;
+  };
+
+  /* a column may never grow past a jump: the oldest body dissolves and the rest sink a slot */
+  Core.prototype.capColumn = function (x) {
+    var col = this.columnAt(x);
+    if (col.length < MAX_COLUMN) return false;
+    var oldest = col[0], i;
+    for (i = 1; i < col.length; i++) if (col[i].born < oldest.born) oldest = col[i];
+    var idx = this.blocks.indexOf(oldest);
+    if (idx >= 0) this.blocks.splice(idx, 1);
+    for (i = 0; i < this.blocks.length; i++) {
+      var b = this.blocks[i];
+      if (b.x === x && b.y < oldest.y) b.y += BLOCK;
+    }
+    this.sankAt = { x: x, y: oldest.y };
+    return true;
+  };
+
   Core.prototype.die = function (cause) {
     if (this.state !== 'run') return;
     var cx = this.p.x + PW / 2;
@@ -270,13 +295,21 @@
       // a body that hits a wall crumples back and piles up on the ground in front of it,
       // leaving a low mound you can walk up instead of a tower you cannot climb
       s.x -= BLOCK;
+      this.capColumn(s.x);
       by = this.restY(s.x, FLOOR_Y - BLOCK);
       while ((this.blockAt(s.x, by) || this.cellSolid(s.x, by)) && guard++ < 24) {
         s.x -= BLOCK;
+        this.capColumn(s.x);
         by = this.restY(s.x, FLOOR_Y - BLOCK);
       }
     } else {
+      this.capColumn(s.x);
       by = this.restY(s.x, s.y);
+      while ((this.blockAt(s.x, by) || this.cellSolid(s.x, by)) && guard++ < 24) {
+        s.x -= BLOCK;
+        this.capColumn(s.x);
+        by = this.restY(s.x, s.y);
+      }
     }
     var spawn = { x: this.level.start[0] - TILE, y: this.level.start[1] - TILE, w: PW + 2 * TILE, h: PH + 2 * TILE };
     var free = !this.blockAt(s.x, by) && !this.cellSolid(s.x, by) && this.blocks.length < MAX_BLOCKS;
@@ -414,8 +447,10 @@
       finalTitle: 'خلصت الـ 12 مستوى',
       finalSub: 'المستوى اتبنى من فشلك: {n} موتة في الرحلة كلها.',
       finalStat: 'تقدر ترجع أي مستوى وتلعب تاني ببلوكاتك.',
-      stuck: 'محبوس؟ افتح القائمة (❚❚) وامسح بلوكات المستوى.',
+      stuck: 'محبوس؟ دوس زر مسح البلوكات اللي فوق.',
       clearedOne: 'مسحت بلوكات المستوى ده', clearedAll: 'مسحت كل البلوكات',
+      clearBtn: 'امسح بلوكات المستوى', undo: 'تراجع', undone: 'رجّعت البلوكات',
+      noBlocks: 'مفيش بلوكات في المستوى ده',
       locked: 'مقفول', done: 'خلصته',
       levelN: 'المستوى {n}',
       tapHint: 'اضغط في أي مكان للقفز',
@@ -438,8 +473,10 @@
       finalTitle: 'All 12 levels cleared',
       finalSub: 'The game was built out of your failures: {n} deaths in total.',
       finalStat: 'You can go back to any level and play it again with your blocks.',
-      stuck: 'Stuck? Open the menu (❚❚) and clear this level\'s blocks.',
+      stuck: 'Stuck? Tap the clear-blocks button at the top.',
       clearedOne: 'Level blocks cleared', clearedAll: 'All blocks cleared',
+      clearBtn: 'Clear this level\'s blocks', undo: 'Undo', undone: 'Blocks restored',
+      noBlocks: 'No blocks in this level',
       locked: 'Locked', done: 'Cleared',
       levelN: 'Level {n}',
       tapHint: 'Tap anywhere to jump',
@@ -818,6 +855,9 @@
     $('btnFinalAgain').textContent = t.playAgain;
     $('btnFinalMenu').textContent = t.menu;
     $('btnLang').textContent = t.langButton;
+    $('btnClear').setAttribute('aria-label', t.clearBtn);
+    $('btnClear').setAttribute('title', t.clearBtn);
+    $('btnClear').style.display = 'inline-flex';
     $('btnLang').setAttribute('aria-label', this.lang === 'ar' ? 'Switch to English' : 'التبديل للعربية');
     $('btnPause').setAttribute('aria-label', t.pauseTitle);
     $('btnMute').setAttribute('aria-label', this.muted ? t.soundOff : t.soundOn);
@@ -893,13 +933,18 @@
   };
 
   var toastTimer = null;
-  Game.prototype.toast = function (msg, warn) {
+  Game.prototype.toast = function (msg, warn, ms) {
     var el = $('toast');
-    el.textContent = msg;
+    var undo = $('toastUndo');
+    if (undo) el.textContent = '';
+    var span = document.createElement('span');
+    span.textContent = msg;
+    el.appendChild(span);
+    if (undo && !undo.hidden) el.appendChild(undo);
     el.classList.toggle('warn', !!warn);
     el.classList.add('show');
     if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.classList.remove('show'); }, warn ? 3200 : 4200);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, ms || (warn ? 3200 : 4200));
   };
 
   /* ---------- flow ---------- */
@@ -953,6 +998,34 @@
     this.showScreen('none');
     this.toast(this.t().clearedOne, false);
     this.updateHud();
+  };
+
+  var undoFn = null, undoTimer = null;
+  Game.prototype.showUndo = function (fn) {
+    undoFn = fn;
+    var b = $('toastUndo');
+    b.textContent = this.t().undo;
+    b.hidden = false;
+    if (undoTimer) clearTimeout(undoTimer);
+    undoTimer = setTimeout(function () { undoFn = null; b.hidden = true; }, 7000);
+  };
+
+  Game.prototype.clearOneWithUndo = function () {
+    var t = this.t();
+    if (!this.core.blocks.length) { this.toast(t.noBlocks, false); return; }
+    var prev = this.core.blocks.map(function (b) { return { x: b.x, y: b.y, w: b.w, h: b.h, born: b.born }; });
+    var lvl = this.levelIndex;
+    this.clearOne();
+    var self = this;
+    this.toast(t.clearedOne, false, 7000);
+    this.showUndo(function () {
+      if (self.levelIndex !== lvl) return;
+      self.core.blocks = prev;
+      self.store.setBlocks(lvl, prev);
+      self.core.restart();
+      self.updateHud();
+      self.toast(t.undone, false);
+    });
   };
 
   Game.prototype.clearAll = function () {
@@ -1065,6 +1138,12 @@
     $('btnPlay').addEventListener('click', function () { Sound.click(); self.startLevel(self.levelIndex); });
     $('btnPause').addEventListener('click', function () { Sound.click(); if (self.mode === 'playing') self.pause(); else if (self.mode === 'paused') self.resume(); });
     $('btnMute').addEventListener('click', function () { self.toggleMute(); });
+    $('btnClear').addEventListener('click', function () { Sound.click(); self.clearOneWithUndo(); });
+    $('toastUndo').addEventListener('click', function (e) {
+      e.stopPropagation();
+      var f = undoFn; undoFn = null; $('toastUndo').hidden = true;
+      if (f) f();
+    });
     $('btnLang').addEventListener('click', function () { Sound.click(); self.toggleLang(); });
     $('btnResume').addEventListener('click', function () { Sound.click(); self.resume(); });
     $('btnRestart').addEventListener('click', function () { Sound.click(); self.restart(); });
